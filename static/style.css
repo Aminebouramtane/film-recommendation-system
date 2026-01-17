@@ -1,0 +1,116 @@
+/* Minimal custom styles - Tailwind handles most styling */
+
+/* Active tab state */
+.tab-button.active {
+    border-bottom-color: #667eea !important;
+    color: #667eea !important;
+    background-color: white !important;
+}
+
+/* Tab content visibility */
+.tab-content {
+    display: none;
+}
+
+.tab-content.active {
+    display: block;
+}
+
+/* Loading spinner */
+.loading {
+    display: inline-block;
+    width: 20px;
+    height: 20px;
+    border: 3px solid rgba(102, 126, 234, 0.3);
+    border-radius: 50%;
+    border-top-color: #667eea;
+    animation: spin 1s ease-in-out infinite;
+}
+
+@keyframes spin {
+    to { transform: rotate(360deg); }
+}
+
+/* Genre chip selection */
+.genre-chip {
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.genre-chip:hover {
+    background-color: #e0e7ff;
+}
+
+.genre-chip.selected {
+    background: linear-gradient(to right, #667eea, #764ba2);
+    color: white;
+}
+
+/* Signup film dropdown */
+#signupFilmDropdown {
+    scrollbar-width: thin;
+    scrollbar-color: #667eea #f3f4f6;
+}
+
+#signupFilmDropdown::-webkit-scrollbar {
+    width: 6px;
+}
+
+#signupFilmDropdown::-webkit-scrollbar-track {
+    background: #f3f4f6;
+}
+
+#signupFilmDropdown::-webkit-scrollbar-thumb {
+    background: #667eea;
+    border-radius: 3px;
+}
+
+/* Selected films container */
+#selectedFilmsContainer {
+    max-height: 120px;
+    overflow-y: auto;
+    scrollbar-width: thin;
+}
+
+/* Signup form scrollable on smaller screens */
+#signupForm {
+    max-height: 70vh;
+    overflow-y: auto;
+}
+
+/* Line clamp utilities for text truncation */
+.line-clamp-2 {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.line-clamp-3 {
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+/* Movie card poster image styling */
+.aspect-\[2\/3\] {
+    aspect-ratio: 2/3;
+}
+
+/* Smooth image loading */
+.movie-poster {
+    transition: opacity 0.3s ease;
+}
+
+/* Card hover effects */
+.movie-card:hover .movie-poster {
+    transform: scale(1.05);
+}
+
+/* Recommendation grid responsiveness */
+@media (max-width: 640px) {
+    .recommendation-grid {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}

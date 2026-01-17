@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Film Recommendation System</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#667eea',
+                        secondary: '#764ba2',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+        .star { cursor: pointer; font-size: 1.5rem; }
+        .star:hover, .star.active { color: #fbbf24; }
+        .auth-hidden { display: none; }
+        .genre-chip { cursor: pointer; transition: all 0.2s; }
+        .genre-chip.selected { background: linear-gradient(135deg, #667eea, #764ba2); color: white; }
+        
+        /* Searchable Film Select Styles */
+        .film-select-container { position: relative; width: 100%; }
+        .film-select-input { width: 100%; padding: 12px; border: 2px solid #e5e7eb; border-radius: 8px; cursor: pointer; background: white; }
+        .film-select-input:focus { border-color: #667eea; outline: none; }
+        .film-select-dropdown { position: absolute; top: 100%; left: 0; right: 0; max-height: 300px; overflow-y: auto; background: white; border: 2px solid #667eea; border-top: none; border-radius: 0 0 8px 8px; z-index: 1000; display: none; }
+        .film-select-dropdown.open { display: block; }
+        .film-select-option { padding: 10px 12px; cursor: pointer; border-bottom: 1px solid #f3f4f6; }
+        .film-select-option:hover { background: linear-gradient(135deg, #667eea20, #764ba220); }
+        .film-select-option.selected { background: linear-gradient(135deg, #667eea, #764ba2); color: white; }
+        .film-select-search { position: sticky; top: 0; padding: 8px; background: #f9fafb; border-bottom: 2px solid #e5e7eb; }
+        .film-select-search input { width: 100%; padding: 8px 12px; border: 1px solid #d1d5db; border-radius: 6px; }
+        .film-select-search input:focus { border-color: #667eea; outline: none; }
+        .film-count { font-size: 0.75rem; color: #6b7280; padding: 4px 12px; background: #f3f4f6; }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-indigo-900 via-purple-900 to-pink-900 min-h-screen p-4">
+    
+    <!-- Auth Modal -->
+    <div id="authModal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md mx-4 overflow-hidden">
+            <div class="bg-gradient-to-r from-primary to-secondary text-white py-6 px-6 text-center">
+                <h2 class="text-2xl font-bold"><i class="fas fa-film mr-2"></i>Film Recommendation System</h2>
+                <p class="opacity-90">Sign in to get personalized recommendations</p>
+            </div>
+            
+            <!-- Auth Tabs -->
+            <div class="flex border-b">
+                <button id="signinTabBtn" onclick="showAuthTab('signin')" class="flex-1 py-3 font-semibold text-primary border-b-2 border-primary">Sign In</button>
+                <button id="signupTabBtn" onclick="showAuthTab('signup')" class="flex-1 py-3 font-semibold text-gray-500 border-b-2 border-transparent hover:text-primary">Sign Up</button>
+            </div>
+            
+            <!-- Sign In Form -->
+            <div id="signinForm" class="p-6">
+                <div class="mb-4">
+                    <label class="block font-semibold mb-2">Username</label>
+                    <input type="text" id="signinUsername" placeholder="Enter username" class="w-full p-3 border-2 rounded-lg focus:border-primary focus:outline-none">
+                </div>
+                <div class="mb-4">
+                    <label class="block font-semibold mb-2">Password</label>
+                    <input type="password" id="signinPassword" placeholder="Enter password" class="w-full p-3 border-2 rounded-lg focus:border-primary focus:outline-none">
+                </div>
+                <div id="signinError" class="mb-4 text-red-500 text-center hidden"></div>
+                <button onclick="handleSignIn()" class="w-full bg-gradient-to-r from-primary to-secondary text-white font-bold py-3 px-6 rounded-lg hover:opacity-90 transition">Sign In</button>
+                <p class="mt-4 text-center text-gray-500 text-sm">Demo accounts: alice/alice123, bob/bob123, charlie/charlie123</p>
+            </div>
+            
+            <!-- Sign Up Form - Multi-Step -->
+            <div id="signupForm" class="p-6 hidden">
+                <!-- Progress Steps -->
+                <div class="flex items-center justify-center mb-6">
+                    <div id="step1Indicator" class="flex items-center">
+                        <div class="w-8 h-8 bg-primary text-white rounded-full flex items-center justify-center font-bold">1</div>
+                        <span class="ml-2 text-sm font-medium text-primary">Account</span>
+                    </div>
+                    <div class="w-12 h-1 bg-gray-300 mx-2" id="stepLine1"></div>
+                    <div id="step2Indicator" class="flex items-center">
+                        <div class="w-8 h-8 bg-gray-300 text-gray-500 rounded-full flex items-center justify-center font-bold" id="step2Circle">2</div>
+                        <span class="ml-2 text-sm font-medium text-gray-500" id="step2Text">Preferences</span>
+                    </div>
+                    <div class="w-12 h-1 bg-gray-300 mx-2" id="stepLine2"></div>
+                    <div id="step3Indicator" class="flex items-center">
+                        <div class="w-8 h-8 bg-gray-300 text-gray-500 rounded-full flex items-center justify-center font-bold" id="step3Circle">3</div>
+                        <span class="ml-2 text-sm font-medium text-gray-500" id="step3Text">Films</span>
+                    </div>
+                </div>
+
+                <!-- Step 1: Account Info -->
+                <div id="signupStep1" class="space-y-4">
+                    <h3 class="text-lg font-bold text-gray-700 mb-4"><i class="fas fa-user mr-2"></i>Create Your Account</h3>
+                    <div>
+                        <label class="block font-semibold mb-2">Full Name</label>
+                        <input type="text" id="signupName" placeholder="Enter your name" class="w-full p-3 border-2 rounded-lg focus:border-primary focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block font-semibold mb-2">Username</label>
+                        <input type="text" id="signupUsername" placeholder="Choose a username (min 3 characters)" class="w-full p-3 border-2 rounded-lg focus:border-primary focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block font-semibold mb-2">Password</label>
+                        <input type="password" id="signupPassword" placeholder="Choose a password (min 4 characters)" class="w-full p-3 border-2 rounded-lg focus:border-primary focus:outline-none">
+                    </div>
+                    <div id="step1Error" class="text-red-500 text-center hidden"></div>
+                    <button onclick="goToSignupStep(2)" class="w-full bg-gradient-to-r from-primary to-secondary text-white font-bold py-3 px-6 rounded-lg hover:opacity-90 transition">
+                        Next: Choose Your Preferences →
+                    </button>
+                </div>
+
+                <!-- Step 2: Preferences -->
+                <div id="signupStep2" class="space-y-4 hidden">
+                    <h3 class="text-lg font-bold text-gray-700 mb-4"><i class="fas fa-theater-masks mr-2"></i>What Do You Like?</h3>
+                    
+                    <div>
+                        <label class="block font-semibold mb-2">Select Your Favorite Genres <span class="text-gray-500 font-normal">(at least 1)</span></label>
+                        <p class="text-sm text-gray-500 mb-3">Click to select genres - we'll recommend films from these categories</p>
+                        <div id="genreSelection" class="flex flex-wrap gap-2">
+                            <!-- Genres loaded dynamically -->
+                            <span class="text-gray-400">Loading genres...</span>
+                        </div>
+                        <p id="selectedGenresCount" class="text-sm text-gray-500 mt-2">0 genres selected</p>
+                    </div>
+                    
+                    <div class="pt-4 border-t">
+                        <label class="block font-semibold mb-2">Minimum Rating Preference</label>
+                        <p class="text-sm text-gray-500 mb-2">We'll only recommend films rated at least this high</p>
+                        <div class="flex items-center gap-4">
+                            <input type="range" id="signupMinRating" min="1" max="10" step="0.5" value="7" 
+                                   oninput="updateRatingDisplay(this.value)" class="flex-1">
+                            <div class="text-center">
+                                <span id="minRatingValue" class="text-2xl font-bold text-primary">7.0</span>
+                                <span class="text-gray-500">/10</span>
+                            </div>
+                        </div>
+                        <div class="flex justify-between text-xs text-gray-400 mt-1">
+                            <span>Any film</span>
+                            <span>Good films</span>
+                            <span>Only the best</span>
+                        </div>
+                    </div>
+                    
+                    <div id="step2Error" class="text-red-500 text-center hidden"></div>
+                    <div class="flex gap-3">
+                        <button onclick="goToSignupStep(1)" class="flex-1 bg-gray-200 text-gray-700 font-bold py-3 px-6 rounded-lg hover:bg-gray-300 transition">
+                            ← Back
+                        </button>
+                        <button onclick="goToSignupStep(3)" class="flex-1 bg-gradient-to-r from-primary to-secondary text-white font-bold py-3 px-6 rounded-lg hover:opacity-90 transition">
+                            Next: Pick Films →
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Step 3: Films Selection -->
+                <div id="signupStep3" class="space-y-4 hidden">
+                    <h3 class="text-lg font-bold text-gray-700 mb-2"><i class="fas fa-film mr-2"></i>Films You Love</h3>
+                    <p class="text-sm text-gray-500 mb-4">Select at least 3 films - this helps us find users with similar taste and give you better recommendations!</p>
+                    
+                    <!-- Loading indicator -->
+                    <div id="filmsLoadingIndicator" class="text-center py-4 hidden">
+                        <div class="loading mx-auto mb-2"></div>
+                        <p class="text-gray-500">Loading 6,758 films...</p>
+                    </div>
+                    
+                    <div class="relative" id="filmSearchContainer">
+                        <input type="text" id="signupFilmSearch" placeholder="Type to search from 6,758 films..." 
+                               class="w-full p-3 border-2 rounded-lg focus:border-primary focus:outline-none"
+                               oninput="filterSignupFilms(this.value)" onfocus="showFilmSuggestions()">
+                        <div id="filmsLoadedCount" class="absolute right-3 top-1/2 transform -translate-y-1/2 text-xs text-gray-400"></div>
+                        <div id="signupFilmDropdown" class="absolute z-50 w-full bg-white border-2 rounded-lg shadow-lg max-h-60 overflow-y-auto hidden"></div>
+                    </div>
+                    
+                    <div>
+                        <p class="text-sm font-semibold text-gray-600 mb-2">Your Selected Films:</p>
+                        <div id="selectedFilmsContainer" class="min-h-20 p-3 bg-gray-50 rounded-lg border-2 border-dashed border-gray-300">
+                            <span class="text-gray-400 italic text-sm">No films selected yet - search above to add films</span>
+                        </div>
+                        <p id="selectedFilmsCount" class="text-sm mt-2 text-orange-500">0 films selected (need at least 3)</p>
+                    </div>
+                    
+                    <!-- Quick Suggestions based on selected genres -->
+                    <div id="quickSuggestions" class="hidden">
+                        <p class="text-sm font-semibold text-gray-600 mb-2">⚡ Quick Add - Top Films from Your Genres:</p>
+                        <div id="quickSuggestionsContainer" class="flex flex-wrap gap-2"></div>
+                    </div>
+                    
+                    <div id="step3Error" class="text-red-500 text-center hidden"></div>
+                    <div class="flex gap-3">
+                        <button onclick="goToSignupStep(2)" class="flex-1 bg-gray-200 text-gray-700 font-bold py-3 px-6 rounded-lg hover:bg-gray-300 transition">
+                            ← Back
+                        </button>
+                        <button onclick="handleSignUp()" id="createAccountBtn" class="flex-1 bg-gradient-to-r from-primary to-secondary text-white font-bold py-3 px-6 rounded-lg hover:opacity-90 transition disabled:opacity-50" disabled>
+                            <i class="fas fa-check-circle mr-2"></i>Create Account
+                        </button>
+                    </div>
+                </div>
+                
+                <div id="signupError" class="mt-4 text-red-500 text-center hidden"></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="max-w-7xl mx-auto bg-white rounded-2xl shadow-2xl overflow-hidden">
+        <!-- Header -->
+        <header class="bg-gradient-to-r from-primary to-secondary text-white py-6 px-6">
+            <div class="flex justify-between items-center">
+                <div>
+                    <h1 class="text-3xl font-bold"><i class="fas fa-film mr-2"></i>Film Recommendation System</h1>
+                    <p class="text-sm opacity-90">Intelligent Movie Recommendations with Collaborative Filtering</p>
+                </div>
+                <div id="userInfo" class="flex items-center gap-4">
+                    <div id="userDetails" class="text-right">
+                        <p class="font-bold" id="currentUserName">Loading...</p>
+                        <p class="text-sm opacity-80" id="currentUserGenres"></p>
+                    </div>
+                    <button onclick="handleSignOut()" class="bg-white bg-opacity-20 hover:bg-opacity-30 px-4 py-2 rounded-lg font-semibold transition">Sign Out</button>
+                </div>
+            </div>
+        </header>
+
+        <!-- Navigation -->
+        <nav class="flex flex-wrap bg-gray-100 border-b">
+            <button class="tab-btn flex-1 px-4 py-3 font-semibold text-gray-600 hover:bg-white hover:text-primary border-b-2 border-transparent hover:border-primary" onclick="showTab('recommendations')" data-tab="recommendations"><i class="fas fa-chart-bar mr-1"></i> Recommendations</button>
+            <button class="tab-btn flex-1 px-4 py-3 font-semibold text-gray-600 hover:bg-white hover:text-primary border-b-2 border-transparent hover:border-primary" onclick="showTab('collaborative')" data-tab="collaborative"><i class="fas fa-users mr-1"></i> Collaborative</button>
+            <button class="tab-btn flex-1 px-4 py-3 font-semibold text-gray-600 hover:bg-white hover:text-primary border-b-2 border-transparent hover:border-primary" onclick="showTab('ratings')" data-tab="ratings"><i class="fas fa-star mr-1"></i> Rate Films</button>
+            <button class="tab-btn flex-1 px-4 py-3 font-semibold text-gray-600 hover:bg-white hover:text-primary border-b-2 border-transparent hover:border-primary" onclick="showTab('watchlist')" data-tab="watchlist"><i class="fas fa-list mr-1"></i> Watchlist</button>
+            <button class="tab-btn flex-1 px-4 py-3 font-semibold text-gray-600 hover:bg-white hover:text-primary border-b-2 border-transparent hover:border-primary" onclick="showTab('browse')" data-tab="browse"><i class="fas fa-th-large mr-1"></i> Browse</button>
+            <button class="tab-btn flex-1 px-4 py-3 font-semibold text-gray-600 hover:bg-white hover:text-primary border-b-2 border-transparent hover:border-primary" onclick="showTab('search')" data-tab="search"><i class="fas fa-search mr-1"></i> Search</button>
+            <button class="tab-btn flex-1 px-4 py-3 font-semibold text-gray-600 hover:bg-white hover:text-primary border-b-2 border-transparent hover:border-primary" onclick="showTab('statistics')" data-tab="statistics"><i class="fas fa-chart-line mr-1"></i> Stats</button>
+        </nav>
+
+        <!-- Tab Contents -->
+        <div class="p-6">
+            <!-- Recommendations Tab -->
+            <div id="recommendations" class="tab-content active">
+                <div class="bg-gradient-to-r from-purple-50 to-indigo-50 rounded-xl p-6 mb-6">
+                    <h2 class="text-2xl font-bold text-gray-800 mb-4"><i class="fas fa-bullseye mr-2"></i>Your Personalized Recommendations</h2>
+                    <p class="text-gray-600 mb-4">Based on your preferences and viewing history</p>
+                    <div class="mb-4">
+                        <label class="block font-semibold mb-2">Number of recommendations:</label>
+                        <input type="number" id="topN" value="10" min="1" max="50" class="w-full p-3 border-2 rounded-lg focus:border-primary focus:outline-none">
+                    </div>
+                    <button onclick="getRecommendations()" class="w-full bg-gradient-to-r from-primary to-secondary text-white font-bold py-3 px-6 rounded-lg hover:opacity-90 transition">Get My Recommendations</button>
+                    <div id="recommendationResult" class="mt-6"></div>
+                </div>
+
+                <div class="bg-gradient-to-r from-blue-50 to-cyan-50 rounded-xl p-6">
+                    <h2 class="text-2xl font-bold text-gray-800 mb-4"><i class="fas fa-link mr-2"></i>Find Similar Films</h2>
+                    <p class="text-gray-600 mb-4">Discover films similar to ones you love</p>
+                    <div class="mb-4">
+                        <label class="block font-semibold mb-2">Select a Film:</label>
+                        <div class="film-select-container" id="filmSelectContainer">
+                            <input type="text" class="film-select-input" id="filmSelect" placeholder="Search from 6758 films..." readonly onclick="toggleFilmDropdown('filmSelect')">
+                            <input type="hidden" id="filmSelectValue">
+                            <div class="film-select-dropdown" id="filmSelectDropdown">
+                                <div class="film-select-search">
+                                    <input type="text" id="filmSelectSearch" placeholder="Type to search films..." oninput="filterFilmOptions('filmSelect')">
+                                </div>
+                                <div class="film-count" id="filmSelectCount">Loading films...</div>
+                                <div id="filmSelectOptions"></div>
+                            </div>
+                        </div>
+                    </div>
+                    <button onclick="getSimilarFilms()" class="w-full bg-gradient-to-r from-blue-500 to-cyan-500 text-white font-bold py-3 px-6 rounded-lg hover:opacity-90 transition">Find Similar Films</button>
+                    <div id="similarResult" class="mt-6"></div>
+                </div>
+            </div>
+
+            <!-- Collaborative Filtering Tab -->
+            <div id="collaborative" class="tab-content">
+                <div class="bg-gradient-to-r from-cyan-50 to-teal-50 rounded-xl p-6 mb-6">
+                    <h2 class="text-2xl font-bold text-gray-800 mb-4"><i class="fas fa-users mr-2"></i>Collaborative Filtering</h2>
+                    <p class="text-gray-600 mb-4">Get recommendations based on users with similar taste (Jaccard Similarity Algorithm)</p>
+                    <button onclick="getCollaborativeRecommendations()" class="w-full bg-gradient-to-r from-cyan-500 to-teal-500 text-white font-bold py-3 px-6 rounded-lg hover:opacity-90 transition">Get Collaborative Recommendations</button>
+                    <div id="collabResult" class="mt-6"></div>
+                </div>
+
+                <div class="bg-gradient-to-r from-green-50 to-emerald-50 rounded-xl p-6 mb-6">
+                    <h2 class="text-2xl font-bold text-gray-800 mb-4"><i class="fas fa-user-friends mr-2"></i>Users Similar to You</h2>
+                    <p class="text-gray-600 mb-4">Discover users with similar taste in films</p>
+                    <button onclick="findSimilarUsers()" class="w-full bg-gradient-to-r from-green-500 to-emerald-500 text-white font-bold py-3 px-6 rounded-lg hover:opacity-90 transition">Find Similar Users</button>
+                    <div id="similarUsersResult" class="mt-6"></div>
+                </div>
+
+                <div class="bg-gradient-to-r from-violet-50 to-purple-50 rounded-xl p-6">
+                    <h2 class="text-2xl font-bold text-gray-800 mb-4"><i class="fas fa-lightbulb mr-2"></i>"Users Who Liked X Also Liked"</h2>
+                    <p class="text-gray-600 mb-4">See what other users enjoyed</p>
+                    <div class="mb-4">
+                        <label class="block font-semibold mb-2">Select a Film:</label>
+                        <div class="film-select-container" id="alsoLikedFilmSelectContainer">
+                            <input type="text" class="film-select-input" id="alsoLikedFilmSelect" placeholder="Search from 6758 films..." readonly onclick="toggleFilmDropdown('alsoLikedFilmSelect')">
+                            <input type="hidden" id="alsoLikedFilmSelectValue">
+                            <div class="film-select-dropdown" id="alsoLikedFilmSelectDropdown">
+                                <div class="film-select-search">
+                                    <input type="text" id="alsoLikedFilmSelectSearch" placeholder="Type to search films..." oninput="filterFilmOptions('alsoLikedFilmSelect')">
+                                </div>
+                                <div class="film-count" id="alsoLikedFilmSelectCount">Loading films...</div>
+                                <div id="alsoLikedFilmSelectOptions"></div>
+                            </div>
+                        </div>
+                    </div>
+                    <button onclick="getAlsoLiked()" class="w-full bg-gradient-to-r from-violet-500 to-purple-500 text-white font-bold py-3 px-6 rounded-lg hover:opacity-90 transition">Find Related Films</button>
+                    <div id="alsoLikedResult" class="mt-6"></div>
+                </div>
+            </div>
+
+            <!-- Ratings Tab -->
+            <div id="ratings" class="tab-content">
+                <div class="bg-gradient-to-r from-yellow-50 to-amber-50 rounded-xl p-6">
+                    <h2 class="text-2xl font-bold text-gray-800 mb-4"><i class="fas fa-star mr-2"></i>Rate Films</h2>
+                    <p class="text-gray-600 mb-4">Share your opinion on films you've watched</p>
+                    <div class="mb-4">
+                        <label class="block font-semibold mb-2">Select Film to Rate:</label>
+                        <div class="film-select-container" id="ratingFilmSelectContainer">
+                            <input type="text" class="film-select-input" id="ratingFilmSelect" placeholder="Search from 6758 films..." readonly onclick="toggleFilmDropdown('ratingFilmSelect')">
+                            <input type="hidden" id="ratingFilmSelectValue">
+                            <div class="film-select-dropdown" id="ratingFilmSelectDropdown">
+                                <div class="film-select-search">
+                                    <input type="text" id="ratingFilmSelectSearch" placeholder="Type to search films..." oninput="filterFilmOptions('ratingFilmSelect')">
+                                </div>
+                                <div class="film-count" id="ratingFilmSelectCount">Loading films...</div>
+                                <div id="ratingFilmSelectOptions"></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="mb-4">
+                        <label class="block font-semibold mb-2">Your Rating:</label>
+                        <div class="flex items-center gap-2">
+                            <div id="starRating" class="flex gap-1">
+                                <span class="star text-gray-300" data-rating="1">★</span>
+                                <span class="star text-gray-300" data-rating="2">★</span>
+                                <span class="star text-gray-300" data-rating="3">★</span>
+                                <span class="star text-gray-300" data-rating="4">★</span>
+                                <span class="star text-gray-300" data-rating="5">★</span>
+                                <span class="star text-gray-300" data-rating="6">★</span>
+                                <span class="star text-gray-300" data-rating="7">★</span>
+                                <span class="star text-gray-300" data-rating="8">★</span>
+                                <span class="star text-gray-300" data-rating="9">★</span>
+                                <span class="star text-gray-300" data-rating="10">★</span>
+                            </div>
+                            <span id="ratingValue" class="text-xl font-bold text-amber-500">0</span>/10
+                        </div>
+                    </div>
+                    <button onclick="submitRating()" class="w-full bg-gradient-to-r from-yellow-500 to-amber-500 text-white font-bold py-3 px-6 rounded-lg hover:opacity-90 transition">Submit Rating</button>
+                    <div id="ratingResult" class="mt-6"></div>
+                </div>
+
+                <div class="bg-gradient-to-r from-orange-50 to-red-50 rounded-xl p-6 mt-6">
+                    <h2 class="text-2xl font-bold text-gray-800 mb-4"><i class="fas fa-clipboard-list mr-2"></i>Your Ratings</h2>
+                    <button onclick="viewUserRatings()" class="w-full bg-gradient-to-r from-orange-500 to-red-500 text-white font-bold py-3 px-6 rounded-lg hover:opacity-90 transition">View My Ratings</button>
+                    <div id="userRatingsResult" class="mt-6"></div>
+                </div>
+            </div>
+
+            <!-- Watchlist Tab -->
+            <div id="watchlist" class="tab-content">
+                <div class="bg-gradient-to-r from-amber-50 to-orange-50 rounded-xl p-6 mb-6">
+                    <h2 class="text-2xl font-bold text-gray-800 mb-4"><i class="fas fa-bookmark mr-2"></i>My Watchlist</h2>
+                    <p class="text-gray-600 mb-4">Keep track of films you want to watch</p>
+                    <div class="mb-4">
+                        <label class="block font-semibold mb-2">Add Film to Watchlist:</label>
+                        <div class="film-select-container" id="watchlistFilmSelectContainer">
+                            <input type="text" class="film-select-input" id="watchlistFilmSelect" placeholder="Search from 6758 films..." readonly onclick="toggleFilmDropdown('watchlistFilmSelect')">
+                            <input type="hidden" id="watchlistFilmSelectValue">
+                            <div class="film-select-dropdown" id="watchlistFilmSelectDropdown">
+                                <div class="film-select-search">
+                                    <input type="text" id="watchlistFilmSelectSearch" placeholder="Type to search films..." oninput="filterFilmOptions('watchlistFilmSelect')">
+                                </div>
+                                <div class="film-count" id="watchlistFilmSelectCount">Loading films...</div>
+                                <div id="watchlistFilmSelectOptions"></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="flex gap-4">
+                        <button onclick="addToWatchlist()" class="flex-1 bg-gradient-to-r from-green-500 to-emerald-500 text-white font-bold py-3 px-6 rounded-lg hover:opacity-90 transition"><i class="fas fa-plus mr-2"></i>Add to Watchlist</button>
+                        <button onclick="viewWatchlist()" class="flex-1 bg-gradient-to-r from-amber-500 to-orange-500 text-white font-bold py-3 px-6 rounded-lg hover:opacity-90 transition"><i class="fas fa-eye mr-2"></i>View My Watchlist</button>
+                    </div>
+                    <div id="watchlistResult" class="mt-6"></div>
+                </div>
+            </div>
+
+            <!-- Browse Tab -->
+            <div id="browse" class="tab-content">
+                <h2 class="text-2xl font-bold text-gray-800 mb-4"><i class="fas fa-th-large mr-2"></i>Browse All Films</h2>
+                <div class="mb-4 flex flex-wrap gap-4 items-end">
+                    <div class="flex-1 min-w-48">
+                        <label class="block font-semibold mb-2">Filter by Genre:</label>
+                        <select id="browseGenreSelect" onchange="filterBrowseByGenre()" class="w-full p-3 border-2 rounded-lg focus:border-primary focus:outline-none">
+                            <option value="">All Genres</option>
+                        </select>
+                    </div>
+                    <div>
+                        <span id="browseCount" class="text-gray-600 font-semibold">Loading...</span>
+                    </div>
+                </div>
+                <div id="filmsGrid" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-4">
+                    <p class="text-gray-500 col-span-full text-center py-8">Loading films...</p>
+                </div>
+                <div id="loadMoreContainer" class="mt-6 text-center hidden">
+                    <button onclick="loadMoreFilms()" class="bg-gradient-to-r from-indigo-500 to-purple-500 text-white font-bold py-3 px-8 rounded-lg hover:opacity-90 transition"><i class="fas fa-download mr-2"></i>Load More Films</button>
+                </div>
+            </div>
+
+            <!-- Search Tab -->
+            <div id="search" class="tab-content">
+                <div class="bg-gradient-to-r from-purple-50 to-pink-50 rounded-xl p-6">
+                    <h2 class="text-2xl font-bold text-gray-800 mb-4"><i class="fas fa-search mr-2"></i>Search by Genre</h2>
+                    <div class="grid md:grid-cols-2 gap-4 mb-4">
+                        <div>
+                            <label class="block font-semibold mb-2">Select Genre:</label>
+                            <select id="genreSelect" class="w-full p-3 border-2 rounded-lg focus:border-primary focus:outline-none">
+                                <option value="">Select a genre</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block font-semibold mb-2">Minimum Rating:</label>
+                            <input type="number" id="minRating" value="0" min="0" max="10" step="0.5" class="w-full p-3 border-2 rounded-lg focus:border-primary focus:outline-none">
+                        </div>
+                    </div>
+                    <button onclick="searchByGenre()" class="w-full bg-gradient-to-r from-purple-500 to-pink-500 text-white font-bold py-3 px-6 rounded-lg hover:opacity-90 transition">Search</button>
+                    <div id="searchResult" class="mt-6"></div>
+                </div>
+            </div>
+
+            <!-- Statistics Tab -->
+            <div id="statistics" class="tab-content">
+                <div class="bg-gradient-to-r from-indigo-50 to-purple-50 rounded-xl p-6 mb-6">
+                    <h2 class="text-2xl font-bold text-gray-800 mb-4"><i class="fas fa-chart-pie mr-2"></i>System Statistics</h2>
+                    <button onclick="getStatistics()" class="w-full bg-gradient-to-r from-indigo-500 to-purple-500 text-white font-bold py-3 px-6 rounded-lg hover:opacity-90 transition mb-6">Load Statistics</button>
+                    <div id="statsResult"></div>
+                </div>
+
+                <div class="bg-gradient-to-r from-pink-50 to-rose-50 rounded-xl p-6">
+                    <h2 class="text-2xl font-bold text-gray-800 mb-4"><i class="fas fa-user-circle mr-2"></i>My Statistics</h2>
+                    <button onclick="getUserStats()" class="w-full bg-gradient-to-r from-pink-500 to-rose-500 text-white font-bold py-3 px-6 rounded-lg hover:opacity-90 transition">View My Stats</button>
+                    <div id="userStatsResult" class="mt-6"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Footer -->
+        <footer class="bg-gray-800 text-white py-4 px-6 text-center">
+            <p>Film Recommendation System - Built with Prolog + Flask | Amine BOURAMTANE & Hassan AZAOUY</p>
+        </footer>
+    </div>
+    
+    <script src="/static/script.js"></script>
+</body>
+</html>
